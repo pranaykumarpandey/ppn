@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>₹ Monthly Budget Manager</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#181d24; --panel2:#1f2630; --line:#2a323d;
+    --text:#e8edf2; --muted:#8a97a6; --accent:#4f8cff; --accent2:#6ee7b7;
+    --need:#ff7a59; --want:#ffd166; --save:#4fd1c5;
+    --good:#3ddc84; --bad:#ff5c7a; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;background:linear-gradient(90deg,#141a22,#1a222e);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header h1{font-size:18px;margin:0;font-weight:700}
+  header .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  select,input,button{font-family:inherit;font-size:13px}
+  select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;outline:none}
+  input:focus,select:focus{border-color:var(--accent)}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:7px 12px;transition:.15s}
+  button:hover{border-color:var(--accent);background:#222b36}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:#3d78ec}
+  button.ghost{background:transparent}
+  button.danger{color:var(--bad)}
+  .wrap{max-width:1280px;margin:0 auto;padding:18px 22px 80px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .card .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .card .val{font-size:24px;font-weight:700;margin-top:6px}
+  .card .hint{font-size:12px;margin-top:4px;color:var(--muted)}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;margin-bottom:20px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .panel h2{font-size:15px;margin:0 0 12px}
+
+  .bucket{margin-bottom:18px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .bucket-head{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;background:var(--panel2)}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .bucket-head .name{font-weight:700;font-size:15px}
+  .bucket-head .meta{color:var(--muted);font-size:12px}
+  .progress{height:7px;border-radius:6px;background:#10151b;overflow:hidden;flex:1;max-width:240px}
+  .progress > span{display:block;height:100%}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 12px;border-top:1px solid var(--line);font-size:13px}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.row:hover{background:#1c232c}
+  td input{width:100%;background:transparent;border:1px solid transparent;padding:5px 7px}
+  td input:hover{border-color:var(--line)}
+  td input:focus{border-color:var(--accent);background:var(--panel2)}
+  td input.num{text-align:right}
+  .status{padding:2px 8px;border-radius:20px;font-size:11px;border:1px solid var(--line)}
+  .status.done{color:var(--good);border-color:#1f4030;background:#10241a}
+  .status.due{color:var(--want);border-color:#4a3d12;background:#241f0c}
+  .add-row td{padding:8px 12px}
+  .mini{padding:4px 9px;font-size:12px}
+  .x{color:var(--muted);background:transparent;border:none;cursor:pointer;font-size:15px;padding:2px 6px}
+  .x:hover{color:var(--bad)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chip{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  .bar-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .bar-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);padding:10px 18px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:50}
+  .toast.show{opacity:1}
+  .invest-summary{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;background:#202935;color:var(--muted);margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>₹ Monthly Budget Manager</h1>
+    <div class="sub">50 · 30 · 20 framework — Needs / Wants / Savings & Investments</div>
+  </div>
+  <div class="grow"></div>
+  <select id="monthSel" title="Select month"></select>
+  <button id="addMonth" title="Create a new month">+ Month</button>
+  <button id="cloneMonth" title="Duplicate selected month">⧉ Clone</button>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <label class="meta" style="color:var(--muted)">Monthly After-tax Income</label>
+    <input id="income" class="num" type="number" style="width:140px" />
+    <span style="color:var(--muted)">Split:</span>
+    <input id="splitN" type="number" style="width:54px" title="Needs %"/>
+    <input id="splitW" type="number" style="width:54px" title="Wants %"/>
+    <input id="splitS" type="number" style="width:54px" title="Savings %"/>
+    <span style="color:var(--muted)">%</span>
+    <div class="grow"></div>
+    <button id="exportBtn" class="ghost">⭳ Export</button>
+    <button id="importBtn" class="ghost">⭱ Import</button>
+    <input id="importFile" type="file" accept="application/json" style="display:none"/>
+    <button id="resetBtn" class="ghost danger">Reset Demo</button>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>Budget vs Actual by Bucket</h2>
+      <canvas id="barChart" height="150"></canvas>
+      <div class="bar-legend">
+        <span><i style="background:var(--accent)"></i>Ideal Budget</span>
+        <span><i style="background:var(--need)"></i>Actual Spent</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Where the money goes</h2>
+      <canvas id="pieChart" height="150"></canvas>
+      <div class="invest-summary" id="investSummary"></div>
+    </div>
+  </div>
+
+  <div id="buckets"></div>
+
+  <div class="foot">
+    Data is saved automatically in your browser (localStorage). Export regularly to back up.
+    Built as a dynamic upgrade of your Budget 2025-26 sheet.
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   STATE & PERSISTENCE
+   ============================================================ */
+const LS_KEY = 'budgetManager.v1';
+const fmt = n => '₹' + (Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const uid = () => Math.random().toString(36).slice(2,9);
+const toast = msg => { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1800); };
+
+const BUCKETS = [
+  {key:'needs', name:'Needs',   color:'var(--need)', col:'#ff7a59'},
+  {key:'wants', name:'Wants',   color:'var(--want)', col:'#ffd166'},
+  {key:'savings',name:'Savings & Investments', color:'var(--save)', col:'#4fd1c5'},
+];
+
+/* Seed data extracted from your Budget 2025-26 (Feb'25) sheet */
+function seedMonth(){
+  return {
+    income: 158500,
+    split: {needs:50, wants:30, savings:20},
+    items: {
+      needs: [
+        it('Home Loan',18600,'18th','EMI','due'),
+        it('Parking EMI',3868,'15th','EMI','due'),
+        it('Car EMI',11227,'15th','EMI','due'),
+        it('App Loans',29278,'7th','EMI','due'),
+        it('Personal Loan',29284,'7th','EMI','due'),
+        it('Home Maintenance',2000,'15th','Bill','done'),
+        it('Home Electricity',0,'25th','Bill','due'),
+        it('House Support',2000,'1st','Cash','done'),
+        it('Milk',1500,'2nd','Auto','done'),
+        it('Petrol',1600,'—','Fuel','done'),
+        it('Grocery (BigBasket)',2000,'15th','Online','done'),
+        it('Vegetables',3000,'—','Cash','done'),
+        it('Office Food',1000,'—','Cash','done'),
+        it('Insurance',0,'15th','Bill','due'),
+        it('Healthcare',0,'—','—','due'),
+      ],
+      wants: [
+        it('Mobile Recharge',600,'—','Auto','done'),
+        it('Internet',2000,'15th','Bill','done'),
+        it('Netflix',650,'5th','Sub','done'),
+        it('Other Subscriptions',600,'—','Sub','done'),
+        it('Online Food Orders',2000,'—','Online','done'),
+        it('Credit Card',40000,'22nd','Bill','due'),
+        it('Miscellaneous',2000,'—','—','done'),
+        it('Holiday / Travel',0,'—','—','due'),
+      ],
+      savings: [
+        inv('Savings Account (Babu)',10000,'12th','HDFC',10000,180000,500000),
+        inv('SIP - Axis',1500,'20th','Axis',8230,20500,175000),
+        inv('SIP - HDFC',1000,'23rd','Axis',4220,12500,110000),
+        inv('SIP - Mirae',2500,'12th','Auto',199999,230000,500000),
+        inv('SIP - Tax Saving (ELSS)',5000,'22nd','Axis',5000,56000,630000),
+        inv('SIP - Birla',2500,'12th','Auto',164000,190000,400000),
+        inv('SIP - Nippon India',2500,'15th','Axis',14320,40000,325000),
+        inv('SIP - Quant',5000,'23rd','Axis',10000,50000,340000),
+        inv('Flexi Fund',3000,'—','Axis',0,0,0),
+        inv('Emergency Fund (LIC LF)',5000,'13th','Axis',16000,56000,340000),
+        inv('Retirement (NPS)',2000,'22nd','Axis',43440,85000,300000),
+      ],
+    }
+  };
+}
+function it(name,planned,date,type,status){ return {id:uid(),name,planned:planned,actual:planned,date,type,status}; }
+function inv(name,planned,date,from,cur,t1,t2){ return {id:uid(),name,planned,actual:planned,date,type:from,status:'done',current:cur,target1:t1,target2:t2}; }
+
+function load(){
+  try{ const d=JSON.parse(localStorage.getItem(LS_KEY)); if(d&&d.months) return d; }catch(e){}
+  const m = seedMonth();
+  return {current:"Feb'25", months:{"Feb'25":m}};
+}
+let DB = load();
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
+const M = () => DB.months[DB.current];
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+let barChart, pieChart;
+
+function calc(){
+  const m=M(); const inc=m.income||0;
+  const r={inc};
+  BUCKETS.forEach(b=>{
+    const items=m.items[b.key]||[];
+    const planned=items.reduce((s,i)=>s+(+i.planned||0),0);
+    const actual=items.reduce((s,i)=>s+(+i.actual||0),0);
+    const ideal=inc*(m.split[b.key]/100);
+    r[b.key]={planned,actual,ideal};
+  });
+  r.totalActual = r.needs.actual+r.wants.actual+r.savings.actual;
+  r.totalPlanned = r.needs.planned+r.wants.planned+r.savings.planned;
+  r.left = inc - r.totalActual;
+  return r;
+}
+
+function renderCards(){
+  const c=calc(); const m=M();
+  const el=document.getElementById('cards');
+  const card=(label,val,hint,cls='')=>`<div class="card"><div class="label">${label}</div><div class="val ${cls}">${val}</div><div class="hint">${hint}</div></div>`;
+  const surplus = c.left>=0;
+  el.innerHTML =
+    card('Income', fmt(c.inc), 'After-tax monthly') +
+    card('Total Allocated', fmt(c.totalActual), `${c.inc?Math.round(c.totalActual/c.inc*100):0}% of income`) +
+    card(surplus?'Surplus':'Deficit', fmt(Math.abs(c.left)), surplus?'You are within budget 🎉':'Spending exceeds income', surplus?'pos':'neg') +
+    BUCKETS.map(b=>{
+      const d=c[b.key]; const pct=c.inc?Math.round(d.actual/c.inc*100):0;
+      const over=d.actual>d.ideal;
+      return `<div class="card"><div class="label">${b.name}</div>
+        <div class="val">${fmt(d.actual)}</div>
+        <div class="hint">${pct}% of income · ideal ${m.split[b.key]}% <span class="${over?'neg':'pos'}">${over?'▲ over':'▼ ok'}</span></div></div>`;
+    }).join('');
+}
+
+function bucketTable(b){
+  const m=M(); const items=m.items[b.key]||[];
+  const c=calc(); const d=c[b.key];
+  const isSav = b.key==='savings';
+  const pct = c.inc? Math.min(100, d.actual/c.inc*100):0;
+  const idealPct = m.split[b.key];
+  const over = (c.inc?d.actual/c.inc*100:0) > idealPct;
+
+  const head = `
+    <tr><th>Item</th><th>Due</th><th>${isSav?'From / Account':'Mode'}</th>
+    <th class="num">Planned</th><th class="num">Actual</th>
+    ${isSav?'<th class="num">Current Value</th><th class="num">Target \'27-28</th>':'<th class="num">% Income</th>'}
+    <th>Status</th><th></th></tr>`;
+
+  const rows = items.map(i=>{
+    const ip = c.inc?((+i.actual||0)/c.inc*100).toFixed(1):'0';
+    return `<tr class="row" data-id="${i.id}" data-bucket="${b.key}">
+      <td><input data-f="name" value="${esc(i.name)}"/></td>
+      <td><input data-f="date" value="${esc(i.date||'')}" style="width:60px"/></td>
+      <td><input data-f="type" value="${esc(i.type||'')}" style="width:90px"/></td>
+      <td class="num"><input class="num" data-f="planned" type="number" value="${i.planned}"/></td>
+      <td class="num"><input class="num" data-f="actual" type="number" value="${i.actual}"/></td>
+      ${isSav
+        ? `<td class="num"><input class="num" data-f="current" type="number" value="${i.current||0}"/></td>
+           <td class="num"><input class="num" data-f="target2" type="number" value="${i.target2||0}"/></td>`
+        : `<td class="num">${ip}%</td>`}
+      <td><select data-f="status" class="status ${i.status}">
+            <option value="done" ${i.status==='done'?'selected':''}>Done</option>
+            <option value="due" ${i.status!=='done'?'selected':''}>Due</option>
+          </select></td>
+      <td><button class="x" data-del="${i.id}" data-bk="${b.key}">✕</button></td>
+    </tr>`;
+  }).join('');
+
+  const addCols = isSav ? 8 : 7;
+  const addRow = `<tr class="add-row"><td colspan="${addCols+1}">
+      <button class="mini" data-add="${b.key}">+ Add ${b.name.split(' ')[0].toLowerCase()} item</button>
+    </td></tr>`;
+
+  const totCur = isSav ? items.reduce((s,i)=>s+(+i.current||0),0):0;
+  const totTgt = isSav ? items.reduce((s,i)=>s+(+i.target2||0),0):0;
+
+  const footer = `<tr style="font-weight:700">
+      <td>Total</td><td></td><td></td>
+      <td class="num">${fmt(d.planned)}</td>
+      <td class="num">${fmt(d.actual)}</td>
+      ${isSav?`<td class="num">${fmt(totCur)}</td><td class="num">${fmt(totTgt)}</td>`:`<td class="num">${c.inc?Math.round(d.actual/c.inc*100):0}%</td>`}
+      <td colspan="2" style="color:var(--muted);font-weight:400">ideal ${fmt(d.ideal)}</td>
+    </tr>`;
+
+  return `<div class="bucket">
+    <div class="bucket-head" data-toggle="${b.key}">
+      <span class="dot" style="background:${b.color}"></span>
+      <span class="name">${b.name}</span>
+      <span class="meta">${fmt(d.actual)} / ideal ${fmt(d.ideal)}</span>
+      <div class="progress" title="${pct.toFixed(0)}% of income"><span style="width:${pct}%;background:${over?'var(--bad)':b.col}"></span></div>
+      <span class="meta ${over?'neg':'pos'}">${(c.inc?d.actual/c.inc*100:0).toFixed(0)}% / ${idealPct}%</span>
+    </div>
+    <div class="bucket-body">
+      <table><thead>${head}</thead><tbody>${rows}${addRow}${footer}</tbody></table>
+    </div>
+  </div>`;
+}
+
+function renderBuckets(){
+  document.getElementById('buckets').innerHTML = BUCKETS.map(bucketTable).join('');
+}
+
+function esc(s){ return String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function renderCharts(){
+  const c=calc();
+  const labels=BUCKETS.map(b=>b.name);
+  const ideal=BUCKETS.map(b=>Math.round(c[b.key].ideal));
+  const actual=BUCKETS.map(b=>Math.round(c[b.key].actual));
+  const cols=BUCKETS.map(b=>b.col);
+
+  if(barChart) barChart.destroy();
+  barChart=new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Ideal',data:ideal,backgroundColor:'#4f8cff'},
+      {label:'Actual',data:actual,backgroundColor:cols},
+    ]},
+    options:{plugins:{legend:{display:false}},scales:{
+      x:{ticks:{color:'#8a97a6'},grid:{display:false}},
+      y:{ticks:{color:'#8a97a6',callback:v=>'₹'+(v/1000)+'k'},grid:{color:'#222a34'}}
+    }}
+  });
+
+  if(pieChart) pieChart.destroy();
+  pieChart=new Chart(document.getElementById('pieChart'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data:actual,backgroundColor:cols,borderColor:'#181d24',borderWidth:2}]},
+    options:{plugins:{legend:{position:'bottom',labels:{color:'#8a97a6',boxWidth:12}}}}
+  });
+
+  // Investment summary
+  const sav=M().items.savings||[];
+  const cur=sav.reduce((s,i)=>s+(+i.current||0),0);
+  const t2=sav.reduce((s,i)=>s+(+i.target2||0),0);
+  const monthly=sav.reduce((s,i)=>s+(+i.actual||0),0);
+  const prog=t2?Math.round(cur/t2*100):0;
+  document.getElementById('investSummary').innerHTML =
+    `<b>Portfolio:</b> ${fmt(cur)} &nbsp;·&nbsp; <b>Target '27-28:</b> ${fmt(t2)} &nbsp;·&nbsp; <b>Progress:</b> ${prog}%<br>` +
+    `<b>Monthly investing:</b> ${fmt(monthly)} across ${sav.length} instruments`;
+}
+
+function renderMonthSel(){
+  const sel=document.getElementById('monthSel');
+  sel.innerHTML=Object.keys(DB.months).map(k=>`<option ${k===DB.current?'selected':''}>${k}</option>`).join('');
+  document.getElementById('income').value=M().income;
+  document.getElementById('splitN').value=M().split.needs;
+  document.getElementById('splitW').value=M().split.wants;
+  document.getElementById('splitS').value=M().split.savings;
+}
+
+function renderAll(){ renderMonthSel(); renderCards(); renderBuckets(); renderCharts(); save(); }
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+document.addEventListener('input', e=>{
+  const t=e.target;
+  if(t.id==='income'){ M().income=+t.value||0; renderCards(); renderBuckets(); renderCharts(); save(); return; }
+  if(t.id==='splitN'){ M().split.needs=+t.value||0; refreshSoft(); return; }
+  if(t.id==='splitW'){ M().split.wants=+t.value||0; refreshSoft(); return; }
+  if(t.id==='splitS'){ M().split.savings=+t.value||0; refreshSoft(); return; }
+  const tr=t.closest('tr[data-id]');
+  if(tr){
+    const id=tr.dataset.id, bk=tr.dataset.bucket, f=t.dataset.f;
+    const item=M().items[bk].find(x=>x.id===id);
+    if(!item) return;
+    item[f]= t.type==='number' ? (+t.value||0) : t.value;
+    renderCards(); renderCharts(); save();
+  }
+});
+function refreshSoft(){ renderCards(); renderCharts(); // update bucket header metas only
+  document.querySelectorAll('.bucket-head').forEach((h,i)=>{}); renderBuckets(); save(); }
+
+document.addEventListener('change', e=>{
+  if(e.target.dataset.f==='status'){
+    const tr=e.target.closest('tr[data-id]');
+    const item=M().items[tr.dataset.bucket].find(x=>x.id===tr.dataset.id);
+    item.status=e.target.value; e.target.className='status '+e.target.value; save();
+  }
+});
+
+document.addEventListener('click', e=>{
+  const add=e.target.dataset.add;
+  if(add){
+    const blank = add==='savings'
+      ? {id:uid(),name:'New Investment',planned:0,actual:0,date:'—',type:'',status:'due',current:0,target1:0,target2:0}
+      : {id:uid(),name:'New Item',planned:0,actual:0,date:'—',type:'',status:'due'};
+    M().items[add].push(blank); renderAll(); toast('Item added'); return;
+  }
+  if(e.target.dataset.del){
+    const bk=e.target.dataset.bk;
+    M().items[bk]=M().items[bk].filter(x=>x.id!==e.target.dataset.del);
+    renderAll(); toast('Item removed'); return;
+  }
+});
+
+document.getElementById('monthSel').addEventListener('change',e=>{ DB.current=e.target.value; renderAll(); });
+
+document.getElementById('addMonth').addEventListener('click',()=>{
+  const name=prompt("Name the month (e.g. Mar'25):");
+  if(!name) return;
+  if(DB.months[name]){ toast('Month already exists'); return; }
+  DB.months[name]=seedMonth();
+  // start fresh actuals = 0 for new month
+  Object.values(DB.months[name].items).forEach(arr=>arr.forEach(i=>{i.actual=0;if('current'in i){}}));
+  DB.current=name; renderAll(); toast('Month created');
+});
+
+document.getElementById('cloneMonth').addEventListener('click',()=>{
+  const name=prompt("Clone current month as (e.g. Mar'25):");
+  if(!name) return;
+  if(DB.months[name]){ toast('Month already exists'); return; }
+  DB.months[name]=JSON.parse(JSON.stringify(M()));
+  DB.current=name; renderAll(); toast('Month cloned');
+});
+
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='budget-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+  toast('Exported backup');
+});
+document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.months){ DB=d; save(); renderAll(); toast('Imported'); } else toast('Invalid file'); }catch(err){ toast('Invalid JSON'); } };
+  r.readAsText(f);
+});
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  if(confirm('Reset to demo data? This clears all saved months.')){
+    localStorage.removeItem(LS_KEY); DB=load(); renderAll(); toast('Reset to demo');
+  }
+});
+
+renderAll();
+</script>
+</body>
+</html>
